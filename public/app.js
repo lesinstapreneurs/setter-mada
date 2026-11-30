@@ -695,12 +695,13 @@ function leadCardHtml(l) {
     </div>`;
 }
 
-/* ── Périmètre de la setteuse (décision du 19/11/2026) ──────────────────
-   Elle n'appelle QUE les absents au webinaire. Les présents et les inscrits
-   d'avant-conférence sortent complètement de l'application : ni dans la file,
-   ni dans la recherche, et leur fiche ne s'ouvre pas. Filtre volontairement
-   dur — un rappel sur ces populations passe par quelqu'un d'autre.         */
-function dansPerimetre(l) { return !!l && l.webi === 'Absent'; }
+/* ── Périmètre de la setteuse (décision du 30/11/2026) ──────────────────
+   Elle n'appelle QUE les présents au webinaire. Remplace la règle inverse du
+   19/11 : les absents et les inscrits d'avant-conférence sortent complètement
+   de l'application — ni dans la file, ni dans la recherche, et leur fiche ne
+   s'ouvre pas. Filtre volontairement dur — un rappel sur ces populations
+   passe par quelqu'un d'autre.                                             */
+function dansPerimetre(l) { return !!l && l.webi === 'Présent'; }
 // Tous les rendus partent de là : aucune liste ne se construit sur `leads` brut.
 function leadsDuPerimetre() { return leads.filter(dansPerimetre); }
 
@@ -731,9 +732,9 @@ function renderLeads() {
   updateInscritCount();
   const vide = (txt) => `<div class="list-placeholder">${txt}</div>`;
 
-  // Vue par défaut : une seule liste d'absents. Les absents des derniers jours
-  // en grand, les plus anciens repliés — on ne montre en grand que ce qui vaut
-  // un appel maintenant, sans rien supprimer.
+  // Vue par défaut : une seule liste de présents. Les présents des derniers
+  // jours en grand, les plus anciens repliés — on ne montre en grand que ce qui
+  // vaut un appel maintenant, sans rien supprimer.
   if (!q && currentFilter === 'appeler') {
     const post = leadsDuPerimetre()
       .filter((l) => leadCategory(l) === 'appeler')
@@ -749,8 +750,8 @@ function renderLeads() {
     list.innerHTML =
       (recents.length
         ? recents.map(leadCardHtml).join('')
-        : vide(`🎉 Tous les absents des ${JOURS_RECENTS} derniers jours ont été appelés.`))
-      + pli('pliAnciens', `🕰 Absents de plus de ${JOURS_RECENTS} jours`, anciens);
+        : vide(`🎉 Tous les présents des ${JOURS_RECENTS} derniers jours ont été appelés.`))
+      + pli('pliAnciens', `🕰 Présents de plus de ${JOURS_RECENTS} jours`, anciens);
     list.scrollTop = scroll;
     list.querySelectorAll('details.col-done').forEach((d) =>
       d.addEventListener('toggle', () => {
@@ -771,7 +772,7 @@ function renderLeads() {
   list.className = 'leads-list';
   list.innerHTML = visibles.length
     ? visibles.map(leadCardHtml).join('')
-    : vide(q ? '🔍 Aucun absent pour cette recherche.' : 'Aucun absent dans ce filtre.');
+    : vide(q ? '🔍 Aucun présent pour cette recherche.' : 'Aucun présent dans ce filtre.');
 }
 
 // Change le filtre actif et rafraîchit la liste
@@ -796,21 +797,21 @@ function clearSearch() {
 }
 
 async function updateSidebarStats() {
-  let absents, rdv, taux;
+  let presents, rdv, taux;
   if (demoMode) {
     const actifs = leads.filter((l) => l.statut !== '✅ RDV booké');
-    absents = actifs.filter((l) => l.webi === 'Absent').length;
+    presents = actifs.filter((l) => l.webi === 'Présent').length;
     rdv = rdvBookesDemo;
     taux = leads.length ? Math.round((rdv / leads.length) * 100) + '%' : '0%';
   } else {
     try {
       const s = await api('/api/stats');
-      absents = s.absents_webi;
+      presents = s.presents_webi;
       rdv = s.rdv_bookes; taux = s.taux_conversion + '%';
     } catch { return; }
   }
-  // La tuile « Présents » a été retirée : hors périmètre.
-  document.getElementById('statAbsents').textContent = absents;
+  // La tuile « Absents » a été retirée : hors périmètre depuis le 30/11.
+  document.getElementById('statPresents').textContent = presents;
   document.getElementById('statRdv').textContent = rdv;
   document.getElementById('statTaux').textContent = taux;
 }
@@ -1094,7 +1095,7 @@ function openLead(id) {
   // Garde-fou : une fiche hors périmètre ne s'ouvre pas, même atteinte autrement
   // (ancien lien, tag passé à « présent » depuis la dernière synchro).
   if (!dansPerimetre(next)) {
-    showToast('🔒 Hors périmètre : tu n\'appelles que les absents au webinaire');
+    showToast('🔒 Hors périmètre : tu n\'appelles que les présents au webinaire');
     return;
   }
   currentLead = next;
@@ -1211,7 +1212,7 @@ async function nextLead() {
   vues.add(id);
   flushAutosave();
   renderLeads(); // recalcule l'ordre des deux colonnes
-  const file = ordrePost;   // une seule file désormais : les absents
+  const file = ordrePost;   // une seule file désormais : les présents
   const suivant = file.find((x) => x !== id && !vues.has(x));
   if (!suivant) { vues.clear(); closeLead(); showToast('✅ Plus de fiche dans la file'); return; }
   openLead(suivant);
